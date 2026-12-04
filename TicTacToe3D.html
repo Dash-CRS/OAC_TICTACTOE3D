@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TicTacToe 3D 4x4x4</title>
+<style>
+:root{
+  --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --line:#3b4a63; --text:#e5eaf3; --muted:#93a1b8;
+  --x:#fb7185; --o:#2dd4bf; --win:#facc15; --accent:#6366f1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,sans-serif;min-height:100vh}
+header{padding:18px 16px 6px;text-align:center}
+h1{margin:0;font-size:1.7rem;letter-spacing:.5px}
+header p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:#fff;font-weight:600}
+button.sec{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.cell:focus-visible,input:focus-visible{outline:2px solid var(--win);outline-offset:2px}
+input[type=text]{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%;text-transform:uppercase;letter-spacing:3px;text-align:center}
+input[type=range]{width:140px}
+
+/* Menú */
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}
+.menu h2{margin:0 0 6px;font-size:1.1rem}
+.menu p{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.msg{margin-top:10px;min-height:1.3em;font-size:.9rem;color:var(--muted)}
+.msg.err{color:var(--x)}
+.code{font-size:2rem;letter-spacing:6px;font-weight:800;color:var(--win);text-align:center;margin:8px 0}
+.small{font-size:.8rem;color:var(--muted)}
+.linkbox{word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.78rem;margin-top:6px}
+
+/* Juego */
+.game{display:grid;grid-template-columns:1fr 280px;gap:14px;margin-top:10px}
+@media(max-width:860px){.game{grid-template-columns:1fr}}
+.status{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.turn{font-size:1.15rem;font-weight:700}
+.turn.x{color:var(--x)} .turn.o{color:var(--o)} .turn.end{color:var(--win)}
+.badge{font-size:.78rem;padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.toast{min-height:1.4em;font-size:.88rem;color:var(--x);margin-bottom:8px}
+
+.layers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:700px){.layers{grid-template-columns:repeat(2,1fr)}}
+.layers .cell{font-size:1.2rem}
+.layer h3{margin:0 0 6px;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.cell{aspect-ratio:1;border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font-size:1.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;user-select:none}
+.cell:hover:not(:disabled):not(.x):not(.o){background:#33425c}
+.cell.x{color:var(--x)} .cell.o{color:var(--o)}
+.cell.win{background:rgba(250,204,21,.18);border-color:var(--win);box-shadow:0 0 12px rgba(250,204,21,.6)}
+.cell:disabled{cursor:default;opacity:1}
+.cell.last{outline:2px dashed var(--muted);outline-offset:-4px}
+
+/* Vista 3D con CSS */
+.scene{perspective:1300px;height:520px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(ellipse at center,#16213a,#0f172a 70%);border-radius:12px}
+.cube{position:relative;width:300px;height:300px;transform-style:preserve-3d}
+.cube .layer{position:absolute;inset:0;transform-style:preserve-3d;
+  transform:translateZ(calc((var(--z) - 1.5) * 86px));
+  background:rgba(99,102,241,.07);border:1px solid rgba(147,161,184,.4);border-radius:8px;padding:6px}
+.cube .layer h3{position:absolute;left:-58px;top:4px;margin:0;font-size:.7rem;transform:none;white-space:nowrap}
+.cube .grid{height:100%}
+.cube .cell{font-size:1.4rem;background:rgba(39,52,73,.88);pointer-events:none}
+.ctrl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 0;font-size:.85rem;color:var(--muted)}
+
+aside .panel{margin-bottom:14px}
+aside h3{margin:0 0 8px;font-size:.95rem}
+.score{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.score div{background:var(--bg);border-radius:10px;padding:8px 4px}
+.score b{display:block;font-size:1.5rem}
+.score .sx b{color:var(--x)} .score .so b{color:var(--o)}
+.score span{font-size:.72rem;color:var(--muted)}
+.legend{font-size:.85rem;color:var(--muted);line-height:1.7}
+.legend b.x{color:var(--x)} .legend b.o{color:var(--o)}
+.btns{display:flex;flex-direction:column;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>TicTacToe 3D · 4 × 4 × 4</h1>
+  <p>Conecta 4 en línea: ejes, diagonales de plano y diagonales espaciales (76 combinaciones)</p>
+</header>
+
+<main>
+  <!-- ============ MENÚ ============ -->
+  <section id="menu" class="panel">
+    <div class="menu">
+      <div>
+        <h2>Partida local</h2>
+        <p>Dos jugadores en el mismo equipo, alternando turnos.</p>
+        <button id="btnLocal">Jugar local</button>
+      </div>
+      <div>
+        <h2>Crear sala (anfitrión)</h2>
+        <p>Juegas como <b style="color:var(--x)">X</b>. Comparte el código con el otro jugador (LAN o WAN).</p>
+        <button id="btnHost">Crear sala</button>
+        <div id="hostInfo" class="hidden">
+          <div class="code" id="roomCode">-----</div>
+          <div class="small">Enlace directo para el segundo jugador:</div>
+          <div class="linkbox" id="roomLink"></div>
+          <div class="row" style="margin-top:8px"><button class="sec" id="btnCopy">Copiar enlace</button></div>
+        </div>
+      </div>
+      <div>
+        <h2>Unirse a sala</h2>
+        <p>Juegas como <b style="color:var(--o)">O</b>. Escribe el código de la sala.</p>
+        <div class="row">
+          <input type="text" id="joinCode" maxlength="5" placeholder="CÓDIGO" aria-label="Código de sala" style="max-width:150px">
+          <button id="btnJoin">Unirse</button>
+        </div>
+      </div>
+    </div>
+    <div class="msg" id="menuMsg"></div>
+    <p class="small">La conexión en línea es de igual a igual (WebRTC, vía PeerJS): sirve en la misma red (LAN) y entre redes distintas (WAN) sin abrir puertos. Requiere Internet para el intercambio inicial de datos de conexión.</p>
+  </section>
+
+  <!-- ============ JUEGO ============ -->
+  <section id="gameWrap" class="hidden">
+    <div class="game">
+      <div class="panel">
+        <div class="status">
+          <div class="turn" id="turnText">—</div>
+          <div class="row">
+            <span class="badge" id="modeBadge">Local</span>
+            <span class="badge" id="connBadge">—</span>
+          </div>
+        </div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+        <div class="row" style="margin-bottom:10px">
+          <button class="sec" id="view3d">Mostrar / ocultar vista 3D</button>
+          <span class="small">Se juega en las 4 capas; la vista 3D es solo para visualizar el cubo.</span>
+        </div>
+
+        <div id="flatView" class="layers"></div>
+        <div id="view3dWrap" class="hidden" style="margin-top:14px">
+          <div class="scene" id="scene"><div class="cube" id="cube"></div></div>
+          <div class="ctrl">
+            <label>Inclinación <input type="range" id="rx" min="0" max="85" value="58"></label>
+            <label>Giro <input type="range" id="rz" min="-90" max="90" value="-25"></label>
+          </div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="panel">
+          <h3>Marcador</h3>
+          <div class="score">
+            <div class="sx"><b id="scX">0</b><span>Jugador 1 (X)</span></div>
+            <div><b id="scD">0</b><span>Empates</span></div>
+            <div class="so"><b id="scO">0</b><span>Jugador 2 (O)</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Controles</h3>
+          <div class="btns">
+            <button id="btnReset" disabled>Nueva partida</button>
+            <button class="sec" id="btnLeave">Salir al menú</button>
+          </div>
+        </div>
+        <div class="panel legend">
+          <h3>Líneas ganadoras</h3>
+          <div id="lineStats"></div>
+          <div style="margin-top:6px"><b class="x">X</b> = Jugador 1 · <b class="o">O</b> = Jugador 2</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   1. LÓGICA DEL JUEGO (independiente de la interfaz y de la red)
+   Índice de casilla: idx = z*16 + y*4 + x     (x,y,z entre 0 y 3)
+   ===================================================================== */
+const N = 4, CELLS = N*N*N;
+const idxOf = (x,y,z) => z*N*N + y*N + x;
+
+/* Genera TODAS las líneas de 4 casillas:
+   se prueban las 13 direcciones únicas (mitad de las 26 vecinas) desde cada casilla
+   y se conserva la línea si sus 4 puntos caben dentro del tablero. */
+function buildLines(){
+  const lines = [], kinds = {eje:0, diagPlano:0, diagEspacial:0};
+  const dirs = [];
+  for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) for(let dz=-1;dz<=1;dz++){
+    if(!dx && !dy && !dz) continue;
+    // solo una de cada par opuesto (d y -d): primera componente no nula positiva
+    const first = dx || dy || dz;
+    if(first > 0) dirs.push([dx,dy,dz]);
+  }
+  for(const [dx,dy,dz] of dirs){
+    const nz = Math.abs(dx)+Math.abs(dy)+Math.abs(dz);   // 1=eje, 2=diag. plano, 3=diag. espacial
+    for(let x=0;x<N;x++) for(let y=0;y<N;y++) for(let z=0;z<N;z++){
+      const ex = x+dx*(N-1), ey = y+dy*(N-1), ez = z+dz*(N-1);
+      if(ex<0||ex>=N||ey<0||ey>=N||ez<0||ez>=N) continue;   // la línea se sale del cubo
+      lines.push([0,1,2,3].map(k => idxOf(x+dx*k, y+dy*k, z+dz*k)));
+      kinds[nz===1?'eje':nz===2?'diagPlano':'diagEspacial']++;
+    }
+  }
+  return {lines, kinds};
+}
+const {lines: LINES, kinds: LINE_KINDS} = buildLines();
+// Verificación: 48 ejes + 24 diagonales de plano + 4 diagonales espaciales = 76
+console.assert(LINES.length===76 && LINE_KINDS.eje===48 && LINE_KINDS.diagPlano===24 && LINE_KINDS.diagEspacial===4, "Cantidad de líneas incorrecta");
+
+/* Estado de la partida (la única fuente de verdad; en línea vive en el anfitrión) */
+function newState(starter=1, score){
+  return { board:new Array(CELLS).fill(0), turn:starter, starter, status:'playing', winner:0, line:null, last:-1,
+           score: score || {1:0, 2:0, d:0} };
+}
+function findWin(board){
+  for(const L of LINES){
+    const p = board[L[0]];
+    if(p && p===board[L[1]] && p===board[L[2]] && p===board[L[3]]) return {player:p, line:L};
+  }
+  return null;
+}
+/* Aplica una jugada. Devuelve null si fue válida o un texto con el motivo del rechazo. */
+function applyMove(st, idx, player){
+  if(st.status!=='playing') return 'La partida ya terminó. Inicia una nueva.';
+  if(!Number.isInteger(idx) || idx<0 || idx>=CELLS) return 'Casilla inexistente.';
+  if(player!==st.turn) return 'No es tu turno.';
+  if(st.board[idx]!==0) return 'Esa casilla ya está ocupada.';
+  st.board[idx] = player; st.last = idx;
+  const w = findWin(st.board);
+  if(w){ st.status='won'; st.winner=w.player; st.line=w.line; st.score[w.player]++; }
+  else if(st.board.every(c=>c!==0)){ st.status='draw'; st.score.d++; }
+  else st.turn = player===1 ? 2 : 1;
+  return null;
+}
+function resetState(st){   // reinicia alternando quién empieza, conservando el marcador
+  return newState(st.starter===1?2:1, st.score);
+}
+
+/* =====================================================================
+   2. RED (peer-to-peer con PeerJS; el anfitrión es la autoridad)
+   Mensajes:  guest→host: {t:'move',idx} | {t:'reset'}
+              host→guest: {t:'state',state} | {t:'error',msg}
+   ===================================================================== */
+const App = {
+  mode:null,        // 'local' | 'host' | 'guest'
+  me:0,             // 0 = ambos (local), 1 = X, 2 = O
+  state:newState(),
+  conn:null, peer:null, connected:false,
+  view:'flat'
+};
+const $ = id => document.getElementById(id);
+const PREFIX = 'ttt3d-';
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const randCode = () => Array.from({length:5},()=>ALPHABET[Math.floor(Math.random()*ALPHABET.length)]).join('');
+
+function cleanup(){
+  try{ App.conn && App.conn.close(); }catch(e){}
+  try{ App.peer && App.peer.destroy(); }catch(e){}
+  App.conn = App.peer = null; App.connected = false;
+}
+function send(msg){ if(App.conn && App.connected){ try{ App.conn.send(msg); }catch(e){} } }
+
+/* Conecta un objeto "conn" (PeerJS o simulado) al juego */
+function attachConn(conn){
+  App.conn = conn;
+  const onOpen = () => {
+    App.connected = true;
+    if(App.mode==='host'){
+      App.state = newState(1);   // partida limpia para el nuevo invitado
+      send({t:'state', state:App.state});
+    }
+    showGame();
+  };
+  conn.on('data', msg => handleMessage(msg));
+  conn.on('close', onDisconnect);
+  conn.on('error', onDisconnect);
+  if(conn.open) onOpen(); else conn.on('open', onOpen);
+}
+function handleMessage(msg){
+  if(!msg || typeof msg!=='object') return;
+  if(App.mode==='host'){
+    if(msg.t==='move'){
+      const err = applyMove(App.state, msg.idx, 2);
+      if(err) send({t:'error', msg:err});
+      send({t:'state', state:App.state});
+      render();
+    } else if(msg.t==='reset'){
+      if(App.state.status!=='playing'){ App.state = resetState(App.state); }
+      send({t:'state', state:App.state}); render();
+    }
+  } else if(App.mode==='guest'){
+    if(msg.t==='state'){ App.state = msg.state; render(); }
+    else if(msg.t==='error'){ toast(msg.msg); }
+  }
+}
+function onDisconnect(){
+  if(!App.connected) return;
+  App.connected = false; App.conn = null;
+  if(App.mode==='host'){
+    // el anfitrión sigue en la sala esperando a otro jugador (reconexión sin reiniciar el servicio)
+    App.state = newState(1);
+    render(); toast('El otro jugador se desconectó. Esperando reconexión con el mismo código…', true);
+  } else if(App.mode==='guest'){
+    render(); toast('Se perdió la conexión con el anfitrión.', true);
+  }
+}
+
+function startLocal(){
+  cleanup(); App.mode='local'; App.me=0; App.state=newState(1); showGame();
+}
+function startHost(){
+  cleanup(); setMenuMsg('Creando sala…');
+  const code = randCode();
+  const peer = new Peer(PREFIX+code);
+  App.peer = peer; App.mode='host'; App.me=1;
+  peer.on('open', () => {
+    $('roomCode').textContent = code;
+    // El enlace solo sirve si el juego está publicado en un servidor web (http/https);
+    // con file:// el otro jugador debe abrir su propia copia y escribir el código.
+    const url = location.protocol.startsWith('http')
+      ? location.href.split('#')[0].split('?')[0] + '?sala=' + code
+      : 'Abriste el archivo localmente: el otro jugador debe abrir su copia de TicTacToe3D.html y escribir el código ' + code + '.';
+    $('roomLink').textContent = url;
+    $('hostInfo').classList.remove('hidden');
+    setMenuMsg('Sala creada. Esperando al segundo jugador…');
+  });
+  peer.on('connection', conn => {
+    if(App.connected){ conn.on('open',()=>{ conn.send({t:'error',msg:'La sala ya está llena.'}); setTimeout(()=>conn.close(),200); }); return; }
+    attachConn(conn);
+  });
+  peer.on('error', e => {
+    if(e.type==='unavailable-id'){ startHost(); return; }
+    setMenuMsg('Error de red: '+e.type, true);
+  });
+}
+function startJoin(code){
+  code = (code||'').trim().toUpperCase();
+  if(code.length!==5){ setMenuMsg('Escribe un código de 5 caracteres.', true); return; }
+  cleanup(); setMenuMsg('Conectando…');
+  const peer = new Peer();
+  App.peer = peer; App.mode='guest'; App.me=2;
+  peer.on('open', () => {
+    const conn = peer.connect(PREFIX+code, {reliable:true});
+    const t = setTimeout(()=>{ if(!App.connected){ setMenuMsg('No se pudo conectar (tiempo agotado). Revisa el código o la red.', true); cleanup(); } }, 15000);
+    conn.on('open', ()=>clearTimeout(t));
+    attachConn(conn);
+  });
+  peer.on('error', e => {
+    setMenuMsg(e.type==='peer-unavailable' ? 'No existe una sala con ese código.' : 'Error de red: '+e.type, true);
+    if(!App.connected) cleanup();
+  });
+}
+
+/* =====================================================================
+   3. INTERFAZ
+   ===================================================================== */
+function setMenuMsg(t, err){ const m=$('menuMsg'); m.textContent=t; m.className='msg'+(err?' err':''); }
+let toastTimer;
+function toast(t, sticky){
+  const el=$('toast'); el.textContent=t; clearTimeout(toastTimer);
+  if(!sticky) toastTimer=setTimeout(()=>{ el.textContent=''; }, 3000);
+}
+function showGame(){
+  $('menu').classList.add('hidden'); $('gameWrap').classList.remove('hidden');
+  buildBoards(); render();
+}
+function showMenu(){
+  cleanup(); App.mode=null;
+  $('gameWrap').classList.add('hidden'); $('menu').classList.remove('hidden');
+  $('hostInfo').classList.add('hidden'); setMenuMsg('');
+}
+
+/* Crea los botones: una cuadrícula por capa (vista plana) y otra por capa (vista 3D) */
+function buildLayer(z, container){
+  const layer = document.createElement('div'); layer.className='layer'; layer.style.setProperty('--z', z);
+  layer.innerHTML = `<h3>Capa ${z+1}</h3>`;
+  const g = document.createElement('div'); g.className='grid';
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
+    const i = idxOf(x,y,z);
+    const b = document.createElement('button');
+    b.type='button'; b.className='cell'; b.dataset.i=i;
+    b.setAttribute('aria-label', `Capa ${z+1}, fila ${y+1}, columna ${x+1}`);
+    b.addEventListener('click', ()=>onCell(i));
+    g.appendChild(b);
+  }
+  layer.appendChild(g); container.appendChild(layer);
+}
+function buildBoards(){
+  const flat=$('flatView'), cube=$('cube'); flat.innerHTML=''; cube.innerHTML='';
+  for(let z=0;z<N;z++){ buildLayer(z, flat); buildLayer(z, cube); }
+  $('lineStats').innerHTML =
+    `Total: <b>${LINES.length}</b><br>Ejes: ${LINE_KINDS.eje} · Diag. de plano: ${LINE_KINDS.diagPlano} · Diag. espaciales: ${LINE_KINDS.diagEspacial}`;
+}
+
+function onCell(i){
+  const st = App.state;
+  if(App.mode==='local'){
+    const err = applyMove(st, i, st.turn);
+    if(err) toast(err); render(); return;
+  }
+  if(!App.connected){ toast('Sin conexión con el otro jugador.'); return; }
+  if(App.mode==='host'){
+    const err = applyMove(st, i, 1);
+    if(err){ toast(err); return; }
+    send({t:'state', state:st}); render();
+  } else {
+    // el invitado solo pre-valida; el anfitrión decide
+    if(st.status!=='playing'){ toast('La partida ya terminó. Inicia una nueva.'); return; }
+    if(st.turn!==2){ toast('No es tu turno.'); return; }
+    if(st.board[i]!==0){ toast('Esa casilla ya está ocupada.'); return; }
+    send({t:'move', idx:i});
+  }
+}
+function onReset(){
+  const st = App.state;
+  if(st.status==='playing') return;
+  if(App.mode==='guest'){ send({t:'reset'}); return; }
+  App.state = resetState(st);
+  if(App.mode==='host') send({t:'state', state:App.state});
+  render();
+}
+
+const SYM = {0:'',1:'X',2:'O'};
+function render(){
+  const st = App.state;
+  // casillas
+  const winSet = new Set(st.line||[]);
+  const canPlay = st.status==='playing' && (App.mode==='local' || (App.connected && st.turn===App.me));
+  document.querySelectorAll('.cell').forEach(c=>{
+    const i = +c.dataset.i, v = st.board[i];
+    c.textContent = SYM[v];
+    c.className = 'cell' + (v===1?' x':v===2?' o':'') + (winSet.has(i)?' win':'') + (i===st.last?' last':'');
+    c.disabled = !canPlay || v!==0;
+  });
+  // turno / resultado
+  const t = $('turnText');
+  if(App.mode!=='local' && !App.connected){
+    t.textContent = App.mode==='host' ? 'Esperando al otro jugador…' : 'Desconectado'; t.className='turn';
+  } else if(st.status==='won'){
+    const name = st.winner===1?'Jugador 1 (X)':'Jugador 2 (O)';
+    t.textContent = `🏆 ¡Ganó ${name}!` + (App.me===st.winner?' (¡tú!)':''); t.className='turn end';
+  } else if(st.status==='draw'){
+    t.textContent = '🤝 Empate: tablero lleno'; t.className='turn end';
+  } else {
+    const who = st.turn===1?'Jugador 1 (X)':'Jugador 2 (O)';
+    const mine = App.mode==='local' ? '' : (st.turn===App.me ? ' — tu turno' : ' — esperando');
+    t.textContent = 'Turno: '+who+mine; t.className='turn '+(st.turn===1?'x':'o');
+  }
+  $('modeBadge').textContent = App.mode==='local' ? 'Local' : App.mode==='host' ? 'Anfitrión · X' : 'Invitado · O';
+  $('connBadge').textContent = App.mode==='local' ? 'sin red' : (App.connected ? '● conectado' : '○ sin conexión');
+  $('scX').textContent=st.score[1]; $('scO').textContent=st.score[2]; $('scD').textContent=st.score.d;
+  $('btnReset').disabled = st.status==='playing' || (App.mode!=='local' && !App.connected);
+}
+
+function toggle3d(){
+  const w=$('view3dWrap'); w.classList.toggle('hidden'); updateCube();
+}
+function updateCube(){
+  $('cube').style.transform = `rotateX(${$('rx').value}deg) rotateZ(${$('rz').value}deg)`;
+}
+
+/* Eventos */
+$('btnLocal').onclick = startLocal;
+$('btnHost').onclick = startHost;
+$('btnJoin').onclick = () => startJoin($('joinCode').value);
+$('joinCode').addEventListener('keydown', e=>{ if(e.key==='Enter') startJoin($('joinCode').value); });
+$('btnCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('roomLink').textContent).then(()=>setMenuMsg('Enlace copiado.')); };
+$('btnReset').onclick = onReset;
+$('btnLeave').onclick = showMenu;
+$('view3d').onclick = toggle3d;
+$('rx').oninput = $('rz').oninput = updateCube;
+updateCube();
+
+/* Enlace con ?sala=CODIGO: rellena el código y se une automáticamente */
+const qs = new URLSearchParams(location.search).get('sala');
+if(qs){ $('joinCode').value = qs.toUpperCase().slice(0,5); window.addEventListener('load', ()=>startJoin(qs)); }
+
+/* Gancho para pruebas automáticas */
+window.TTT = {LINES, LINE_KINDS, newState, applyMove, findWin, resetState, App, attachConn, idxOf, startLocal, render};
+</script>
+</body>
+</html>
